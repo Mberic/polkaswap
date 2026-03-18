@@ -6,8 +6,6 @@ import { IERC3156FlashLender } from "../../interfaces/flashloan/IERC3156FlashLen
 import { IERC3156FlashBorrower } from "../../interfaces/flashloan/IERC3156FlashBorrower.sol";
 
 import { IFlashLoans } from "../../interfaces/protocols/balancer/IFlashLoans.sol";
-import { IUniswapV3Pool } from "../../interfaces/protocols/uniswap/v3/IUniswapV3Pool.sol";
-
 
 import { IVaultMain } from "../../interfaces/protocols/balancerV3/IVaultMain.sol";
 import { IERC20 } from "../../interfaces/token/IERC20.sol";
@@ -39,7 +37,6 @@ contract FLAction is ActionBase, ReentrancyGuard, IFlashLoanBase, FLHelper {
         AAVEV3,
         UNIV3,
         SPARK,
-        MORPHO_BLUE,
         CURVEUSD,
         BALANCER_V3
     }
@@ -124,20 +121,6 @@ contract FLAction is ActionBase, ReentrancyGuard, IFlashLoanBase, FLHelper {
         emit ActionEvent("FLAction", abi.encode("MAKER", _flParams.amounts[0]));
     }
 
-    function _flUniV3(FlashLoanParams memory _flParams) internal {
-        // modes aren't used so we set them to later know starting balances
-        _flParams.modes = new uint256[](2);
-        _flParams.modes[0] =
-            _flParams.amounts[0] > 0 ? _flParams.tokens[0].getBalance(address(this)) : 0;
-        _flParams.modes[1] =
-            _flParams.amounts[1] > 0 ? _flParams.tokens[1].getBalance(address(this)) : 0;
-
-        /// @dev FlashLoanParams.tokens, first two array indexes contain tokens, third index contains pool address
-        IUniswapV3Pool(_flParams.tokens[2])
-            .flash(address(this), _flParams.amounts[0], _flParams.amounts[1], abi.encode(_flParams));
-
-        emit ActionEvent("FLAction", abi.encode("UNIV3", _flParams.amounts[0]));
-    }
 
     function _flCurveUSD(FlashLoanParams memory _params) internal {
         IERC3156FlashLender(CURVEUSD_FLASH_ADDR)
@@ -306,25 +289,4 @@ contract FLAction is ActionBase, ReentrancyGuard, IFlashLoanBase, FLHelper {
         return keccak256("ERC3156FlashBorrower.onFlashLoan");
     }
 
-   
-
-    function onMorphoFlashLoan(uint256 assets, bytes calldata data) external nonReentrant {
-        if (msg.sender != MORPHO_BLUE_ADDR) {
-            revert UntrustedLender();
-        }
-        (bytes memory taskData, address token) = abi.decode(data, (bytes, address));
-        (Recipe memory currRecipe, address wallet) = abi.decode(taskData, (Recipe, address));
-
-        token.withdrawTokens(wallet, assets);
-
-        uint256 balanceBefore = token.getBalance(address(this));
-
-        _executeRecipe(wallet, _getWalletType(wallet), currRecipe, assets);
-
-        if (token.getBalance(address(this)) != assets + balanceBefore) {
-            revert WrongPaybackAmountError();
-        }
-
-        token.approveToken(MORPHO_BLUE_ADDR, assets);
-    }
 }

@@ -4,8 +4,8 @@ pragma solidity =0.8.24;
 
 import { AdminAuth } from "../auth/AdminAuth.sol";
 
-/// @title Stores all the important DFS addresses and can be changed (timelock)
-contract PolkaSwapRegistry is AdminAuth {
+/// @title Stores all the important PolkaFlashRegistry addresses and can be changed (timelock)
+contract PolkaFlashRegistry is AdminAuth {
     error EntryAlreadyExistsError(bytes4);
     error EntryNonExistentError(bytes4);
     error EntryNotInChangeError(bytes4);
